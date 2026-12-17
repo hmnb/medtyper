@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0f6cbd" />
+  <title>MedTyper · 病历左手工作台</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --primary: #0f6cbd;
+      --primary-soft: #e6f2fc;
+      --primary-text: #0b5394;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #dce3ec;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --top-h: 54px;
+    }
+
+    body.dark {
+      --bg: #0b1220;
+      --surface: #131c2e;
+      --surface-alt: #1b263b;
+      --primary: #3b82f6;
+      --primary-soft: #1e3a5f;
+      --primary-text: #93c5fd;
+      --ok: #22c55e;
+      --ok-soft: #143625;
+      --warn: #f59e0b;
+      --warn-soft: #3b2a10;
+      --danger: #ef4444;
+      --danger-soft: #3f181c;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #28354d;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      padding-top: calc(var(--top-h) + 6px);
+      padding-bottom: 168px;
+    }
+
+    /* ========== Top Sticky Bar ========== */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--top-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 6px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .ble-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 36px; padding: 0 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 13px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .ble-pill.connected { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+    .ble-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
+    .ble-pill.connected .ble-dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(34,197,94,0.22); }
+    .mini-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .top-btn {
+      height: 36px; padding: 0 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .top-btn.icon { width: 36px; padding: 0; font-size: 16px; }
+    .estop-btn {
+      height: 36px; padding: 0 12px; border-radius: 9px; border: none;
+      background: var(--danger); color: #fff; font-size: 13.5px; font-weight: 700;
+      cursor: pointer;
+    }
+    .estop-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .progress-rail { position: fixed; top: var(--top-h); left: 0; right: 0; height: 3px; z-index: 101; }
+    .progress-fill { height: 100%; width: 0%; background: var(--primary); transition: width 0.15s; }
+
+    /* ========== Main Stream ========== */
+    .stream-wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 6px 12px 12px;
+    }
+    .status-line {
+      font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 2px 2px 10px;
+    }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary-text); white-space: nowrap;
+    }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+    /* Empty welcome state */
+    .welcome {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 14px;
+      box-shadow: var(--shadow);
+      margin-top: 4px;
+    }
+    .welcome h2 { margin: 0 0 6px; font-size: 17px; }
+    .welcome p { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+    .quick-prompts { display: flex; flex-direction: column; gap: 8px; }
+    .qp-btn {
+      text-align: left; width: 100%;
+      padding: 11px 12px; border-radius: 11px;
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 13.5px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .qp-btn:active { background: var(--primary-soft); border-color: var(--primary); }
+    .qp-btn strong { display: block; font-size: 14px; margin-bottom: 1px; }
+    .qp-btn span { font-size: 12px; color: var(--muted); }
+
+    /* ========== Chat Messages ========== */
+    .msg-group { margin-bottom: 14px; }
+    .user-bubble {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 14px 14px 4px 14px;
+      padding: 10px 13px;
+      margin-left: 28px;
+      font-size: 14.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 2px 6px rgba(15, 108, 189, 0.18);
+    }
+    .user-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .user-thumbs img {
+      width: 58px; height: 58px; object-fit: cover;
+      border-radius: 8px; border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    /* AI Result Block with Left-Thumb Cards */
+    .ai-block { margin-top: 8px; }
+    .ai-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 6px; padding: 0 2px;
+    }
+    .ai-toolbar-left { font-size: 12.5px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .ai-toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+    .alert-box {
+      border-radius: 10px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 8px; line-height: 1.5;
+    }
+    .alert-box.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(180,83,9,0.22); }
+    .alert-box.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(220,38,38,0.22); }
+    .alert-box.info { background: var(--primary-soft); color: var(--primary-text); border: 1px solid rgba(15,108,189,0.2); }
+
+    .sec-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      box-shadow: var(--shadow);
+    }
+    .sec-card.sent { border-color: var(--ok); }
+    .sec-card.has-todo { border-left: 4px solid var(--warn); }
+
+    .sec-top { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+    /* Big Left-Thumb Send Button on the LEFT */
+    .sec-send-btn {
+      min-width: 82px; min-height: 44px; padding: 0 11px;
+      border-radius: 10px; border: none;
+      background: var(--primary); color: #fff;
+      font-size: 14.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .sec-send-btn.sent { background: var(--ok); }
+    .sec-send-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .sec-meta { flex: 1; min-width: 0; }
+    .sec-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    .sec-sub { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .sec-body {
+      width: 100%; border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 9px; font-size: 14.5px; line-height: 1.55;
+      background: var(--surface-alt); color: var(--text);
+      font-family: inherit; resize: vertical; outline: none;
+    }
+    .sec-body:focus { border-color: var(--primary); background: var(--surface); }
+
+    /* ========== Bottom Unified Composer ========== */
+    .composer-dock {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 110;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 6px));
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.07);
+    }
+    .composer-inner { max-width: 720px; margin: 0 auto; }
+
+    .attach-bar {
+      display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 7px;
+    }
+    .attach-bar:empty { display: none; }
+    .thumb-item {
+      position: relative; width: 54px; height: 54px;
+      border-radius: 9px; overflow: hidden; border: 1px solid var(--border);
+    }
+    .thumb-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-item button {
+      position: absolute; top: 1px; right: 1px;
+      width: 19px; height: 19px; border-radius: 50%; border: none;
+      background: rgba(15,23,42,0.75); color: #fff; font-size: 12px;
+      cursor: pointer; padding: 0; line-height: 1;
+    }
+
+    .composer-input {
+      width: 100%; min-height: 46px; max-height: 132px;
+      border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 9px 11px; font-size: 15px; line-height: 1.45;
+      font-family: inherit; background: var(--surface-alt); color: var(--text);
+      resize: none; outline: none; display: block;
+    }
+    .composer-input:focus { border-color: var(--primary); background: var(--surface); }
+
+    .composer-actions {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-top: 7px;
+    }
+    .composer-tools { display: flex; align-items: center; gap: 6px; }
+    .tool-btn {
+      height: 40px; min-width: 40px; padding: 0 10px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-alt); color: var(--text);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .tool-btn:active { background: var(--primary-soft); }
+
+    .send-pair { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      min-height: 36px; padding: 6px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .btn.soft { background: var(--primary-soft); color: var(--primary-text); border-color: transparent; }
+    .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn.xs { min-height: 30px; padding: 4px 8px; font-size: 12px; border-radius: 7px; }
+    .btn.go { height: 40px; padding: 0 15px; font-size: 14.5px; font-weight: 700; border-radius: 10px; }
+
+    /* ========== Bottom Sheets (Settings / Templates / Paste) ========== */
+    .modal-mask {
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: flex-end; justify-content: center;
+      z-index: 200;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 720px;
+      background: var(--surface);
+      border-radius: 18px 18px 0 0;
+      padding: 15px 14px calc(16px + env(safe-area-inset-bottom, 8px));
+      max-height: 86%;
+      overflow-y: auto;
+    }
+    .sheet-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 8px;
+    }
+    .sheet-head strong { font-size: 16px; }
+    .field-label {
+      display: block; font-size: 12px; font-weight: 600;
+      color: var(--muted); margin: 9px 0 4px;
+    }
+    .modal-sheet input[type="text"],
+    .modal-sheet input[type="password"],
+    .modal-sheet select,
+    .modal-sheet textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 10px; font-size: 14.5px; font-family: inherit;
+      background: var(--surface-alt); color: var(--text); outline: none;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grow { flex: 1; min-width: 0; }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 6px 0; font-size: 13.5px;
+    }
+    .toggle-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip-btn {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-alt); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tpl-item {
+      display: inline-flex; align-items: center;
+      background: var(--primary-soft); color: var(--primary-text);
+      border-radius: 9px; overflow: hidden;
+    }
+    .tpl-item button { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 13px; padding: 7px 10px; font-weight: 600; }
+    .tpl-item button.del { background: rgba(0,0,0,0.06); padding: 7px 8px; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <!-- Sticky Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btnBlePill" class="ble-pill" title="点击连接或断开 MedTyper-S3">
+        <span class="ble-dot"></span>
+        <span id="blePillLabel">连接设备</span>
+      </button>
+      <span id="queueMini" class="mini-meta">离线就绪</span>
+    </div>
+    <div class="topbar-right">
+      <button id="btnNewPatient" class="top-btn" title="清空当前患者对话，换下一位患者">新患者</button>
+      <button id="btnOpenSettings" class="top-btn icon" title="设备与 AI 设置">⚙️</button>
+      <button id="btnStopTop" class="estop-btn" disabled>急停</button>
+    </div>
+  </header>
+  <div class="progress-rail"><div id="progressFill" class="progress-fill"></div></div>
+
+  <!-- Unified Conversation & EMR Cards Stream -->
+  <main class="stream-wrap">
+    <div class="status-line">
+      <span id="statusText">正在初始化离线 GBK 码表...</span>
+      <span id="aiModeBadge" class="pill">外挂复制模式</span>
+    </div>
+
+    <!-- Empty Welcome Guide (hidden once conversation starts) -->
+    <section id="welcomeBox" class="welcome">
+      <h2>单窗口临床病历工作台</h2>
+      <p>
+        直接用下方输入框<strong>语音口述</strong>或<strong>拍检查单 / 外院出院小结 / 手术记录</strong>，告诉 AI 你要写什么就行；同一位患者可连续追问，生成的病历会自动拆成左手一键发送卡片。
+      </p>
+      <div class="quick-prompts">
+        <button class="qp-btn" type="button" data-fill="根据我拍的照片和口述，整理一份规范的结构化入院记录（含主诉、现病史、既往史、查体、辅助检查、初步诊断、诊疗计划）：">
+          <div>
+            <strong>📝 口述 / 拍照 → 结构化入院录</strong>
+            <span>支持拍外院既往住院史/出院小结，口述补充现病史</span>
+          </div>
+          <span>↗</span>
+        </button>
+        <button class="qp-btn" type="button" data-fill="请从这些外院检查/化验单里挑选重要异常数值和核心结论，整理成精炼的辅助检查描述：">
+          <div>
+            <strong>📷 拍外院检查单 → 挑重点录入</strong>
+            <span>自动过滤常规正常值，保留日期、异常数值与影像结论</span>
+          </div>
+          <span>↗</span>
+        </button>
+        <button class="qp-btn" type="button" data-fill="根据这位患者的入院病史和诊断，帮我写一段规范的诊断依据与鉴别诊断，再附一段主任查房的疾病综述讨论。">
+          <div>
+            <strong>🩺 接着写鉴别诊断 / 主任查房综述</strong>
+            <span>自动沿用本患者上下文，不用重复贴病史</span>
+          </div>
+          <span>↗</span>
+        </button>
+        <button class="qp-btn" type="button" data-fill="这是手术记录，请按四级手术术前讨论规范倒推补写一份术前讨论（严格使用术前预判与预案口吻，不要出现术后字眼）：">
+          <div>
+            <strong>🔪 附手术记录 → 四级手术术前讨论</strong>
+            <span>自动转回术前视角，并扫描拦截“术中见/已行”等泄露词</span>
+          </div>
+          <span>↗</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Dynamic Conversation Stream -->
+    <div id="chatStream"></div>
+  </main>
+
+  <!-- Single Unified Bottom Composer -->
+  <footer class="composer-dock">
+    <div class="composer-inner">
+      <div id="attachBar" class="attach-bar"></div>
+
+      <input id="camInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+      <input id="albumInput" type="file" accept="image/*" multiple style="display:none;" />
+
+      <textarea id="composerInput" class="composer-input" rows="2" placeholder="点键盘麦克风口述需求，或拍照附上检查单/外院病史/手术记录..."></textarea>
+
+      <div class="composer-actions">
+        <div class="composer-tools">
+          <button id="btnCam" class="tool-btn" type="button" title="直接拍照">📷</button>
+          <button id="btnAlbum" class="tool-btn" type="button" title="从相册选图（可多选）">🖼️</button>
+          <button id="btnOpenTools" class="tool-btn" type="button" title="常用符号、模板、粘贴拆卡">模板/粘贴</button>
+        </div>
+        <div class="send-pair">
+          <button id="btnDirectType" class="btn go ok" type="button" disabled title="不经 AI，直接把输入框文字打到电脑光标处">⚡直传</button>
+          <button id="btnAskAi" class="btn go primary" type="button">生成</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bottom Sheet 1: Settings (BLE + AI + Dark Mode) -->
+  <div id="settingsModal" class="modal-mask">
+    <div class="modal-sheet">
+      <div class="sheet-head">
+        <strong>设备与 AI 设置</strong>
+        <div class="row" style="gap:6px;">
+          <button id="btnTheme" class="btn xs" type="button">🌙 深色</button>
+          <button id="btnCloseSettings" class="btn xs" type="button">关闭</button>
+        </div>
+      </div>
+
+      <!-- BLE Section -->
+      <div class="row">
+        <button id="btnConnect" class="btn primary grow" type="button">连接 MedTyper-S3</button>
+        <button id="btnDisconnect" class="btn" type="button" disabled>断开</button>
+      </div>
+      <label class="field-label" for="modeSelect">中文输入编码模式</label>
+      <select id="modeSelect">
+        <option value="gbk" selected>模式 1：GBK Alt 码（推荐，适配绝大多数医院 EMR）</option>
+        <option value="unicode">模式 2：Unicode Alt 码（适配 Word / 现代控件）</option>
+        <option value="ascii">模式 3：纯英文/数字直打（需电脑英文输入法）</option>
+      </select>
+      <label class="field-label" for="delaySlider">按键间隔：<strong id="delayVal">8</strong> ms（丢字调至 12~20 ms）</label>
+      <input id="delaySlider" type="range" min="3" max="30" value="8" style="width:100%;" />
+      <div class="row" style="margin-top:8px;">
+        <button id="btnTestEncode" class="btn xs grow" type="button">离线自检 GBK</button>
+        <button id="btnSendEnter" class="btn xs" type="button" disabled>发回车</button>
+        <button id="btnSendTab" class="btn xs" type="button" disabled>发 Tab</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- AI Section -->
+      <label class="field-label" for="cfgSpecialty">临床科室语境</label>
+      <select id="cfgSpecialty">
+        <option value="综合外科" selected>综合外科 / 普外科</option>
+        <option value="肝胆胰外科">肝胆胰外科</option>
+        <option value="胃肠外科">胃肠外科</option>
+        <option value="骨科">骨科</option>
+        <option value="心胸外科">心胸外科</option>
+        <option value="神经外科">神经外科</option>
+        <option value="泌尿外科">泌尿外科</option>
+        <option value="妇产科">妇产科</option>
+        <option value="大内科/综合临床">大内科 / 综合临床</option>
+      </select>
+
+      <label class="field-label" for="cfgPreset">服务商预设（OpenAI 兼容接口）</label>
+      <select id="cfgPreset">
+        <option value="custom">自定义 / 保持当前</option>
+        <option value="deepseek">DeepSeek 官方（文本 deepseek-chat + 识图 deepseek-flash）</option>
+        <option value="qwen">通义千问 DashScope（文本 qwen-plus + 识图 qwen-vl-max）</option>
+        <option value="siliconflow">硅基流动（文本 DeepSeek-V3 + 识图 Qwen2.5-VL）</option>
+        <option value="openai">OpenAI（图文通用 gpt-4o-mini）</option>
+      </select>
+
+      <label class="field-label" for="cfgBaseUrl">API Base URL</label>
+      <input id="cfgBaseUrl" type="text" placeholder="https://api.deepseek.com/v1" />
+
+      <div class="row">
+        <div class="grow">
+          <label class="field-label" for="cfgModel">文本模型</label>
+          <input id="cfgModel" type="text" placeholder="deepseek-chat" />
+        </div>
+        <div class="grow">
+          <label class="field-label" for="cfgVisionModel">识图模型（带照片时自动用）</label>
+          <input id="cfgVisionModel" type="text" placeholder="deepseek-flash" />
+        </div>
+      </div>
+
+      <label class="field-label" for="cfgApiKey">API Key（仅存本机浏览器；留空则用外挂复制模式）</label>
+      <input id="cfgApiKey" type="password" placeholder="sk-..." autocomplete="off" />
+
+      <div class="toggle-row" style="margin-top:4px;">
+        <span>发给 AI 前自动本地脱敏（手机号/身份证/姓名/住院号）</span>
+        <input type="checkbox" id="cfgAutoDeid" checked />
+      </div>
+
+      <div class="row" style="margin-top:8px;">
+        <button id="btnSaveAi" class="btn primary grow" type="button">保存设置</button>
+        <button id="btnTestAi" class="btn soft" type="button">测试连通</button>
+      </div>
+      <div class="hint">
+        隐私提示：纯前端本地运行，无中转服务器。拍照前请顺手遮挡报告单上的患者姓名与条码；使用公网 API 勿上传真实身份标识。
+      </div>
+
+      <div class="divider"></div>
+      <button id="btnWipeAll" class="btn danger" style="width:100%;" type="button">清空本机所有数据（含 Key 与模板）</button>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet 2: Quick Tools (Paste External AI + Symbols + Templates) -->
+  <div id="toolsModal" class="modal-mask">
+    <div class="modal-sheet">
+      <div class="sheet-head">
+        <strong>快捷工具：粘贴拆卡 / 符号 / 模板</strong>
+        <button id="btnCloseTools" class="btn xs" type="button">关闭</button>
+      </div>
+
+      <label class="field-label" for="pasteAiText">外挂模式：粘贴豆包 / DeepSeek / ChatGPT 的回复，一键清洗并拆成左手发送卡片</label>
+      <textarea id="pasteAiText" rows="4" placeholder="把外部 AI 生成的病历回复粘在这里..."></textarea>
+      <div class="row" style="margin-top:8px;">
+        <button id="btnPasteToCards" class="btn primary grow" type="button">清洗并拆成发送卡片</button>
+        <button id="btnCopyPromptNow" class="btn soft" type="button">复制当前提示词</button>
+      </div>
+
+      <div class="divider"></div>
+      <label class="field-label">点一下插入输入框：医学常用符号</label>
+      <div class="chip-wrap" id="symbolChips">
+        <button class="chip-btn" type="button">℃</button>
+        <button class="chip-btn" type="button">±</button>
+        <button class="chip-btn" type="button">mmHg</button>
+        <button class="chip-btn" type="button">次/分</button>
+        <button class="chip-btn" type="button">×10^9/L</button>
+        <button class="chip-btn" type="button">μmol/L</button>
+        <button class="chip-btn" type="button">↑</button>
+        <button class="chip-btn" type="button">↓</button>
+        <button class="chip-btn" type="button">→</button>
+        <button class="chip-btn" type="button">≤</button>
+        <button class="chip-btn" type="button">≥</button>
+      </div>
+
+      <div class="divider"></div>
+      <div class="row" style="justify-content:space-between;">
+        <span class="field-label" style="margin:0;">常用病历模板（点一下填入输入框，可直接 ⚡直传）</span>
+        <button id="btnSaveTpl" class="btn xs soft" type="button">+ 把输入框存为模板</button>
+      </div>
+      <div id="tplList" class="chip-wrap" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== 1. BLE 固件协议常量（Pocket-Dongle-S3 定长 3 字节帧）=====================
+    const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const CHAR_RX_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+    const CHAR_TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+    const CMD_ALT_CODE  = 0x01;
+    const CMD_SPECIAL   = 0x02;
+    const CMD_RAW_ASCII = 0x03;
+    const CMD_SET_DELAY = 0x04;
+    const CMD_STOP      = 0x05;
+
+    let bleDevice = null, rxChar = null, txChar = null;
+    let totalSentOps = 0, isBleConnected = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    // ===================== 2. 零依赖离线 UTF-8 -> GBK 码表 =====================
+    const gbkMap = new Map();
+    function initGbkTable() {
+      const t0 = performance.now();
+      try {
+        const decoder = new TextDecoder("gbk");
+        const codes = [];
+        const rawBytes = new Uint8Array(126 * 190 * 3);
+        let pos = 0;
+        for (let hi = 0x81; hi <= 0xFE; hi++) {
+          for (let lo = 0x40; lo <= 0xFE; lo++) {
+            if (lo === 0x7F) continue;
+            codes.push((hi << 8) | lo);
+            rawBytes[pos++] = hi;
+            rawBytes[pos++] = lo;
+            rawBytes[pos++] = 0x00;
+          }
+        }
+        const parts = decoder.decode(rawBytes.subarray(0, pos)).split("\x00");
+        for (let i = 0; i < codes.length && i < parts.length; i++) {
+          const ch = parts[i];
+          if (ch.length === 1 && ch !== "\uFFFD" && !gbkMap.has(ch)) gbkMap.set(ch, codes[i]);
+        }
+        setStatus(`离线 GBK 码表就绪（${gbkMap.size} 字，${(performance.now() - t0).toFixed(1)} ms）`);
+      } catch {
+        setStatus("浏览器不支持 GBK 解码，请在 ⚙️ 设置中切至 Unicode 模式");
+      }
+    }
+
+    // ===================== 3. EMR 清洗 & 定长 3 字节编码 & 脱敏 =====================
+    function sanitizeForEMR(text) {
+      if (!text) return "";
+      let s = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      s = s.replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-zA-Z]*\n?/g, "").replace(/```/g, ""));
+      s = s.replace(/^\s*#{1,6}\s+/gm, "");
+      s = s.replace(/\*\*(.*?)\*\*/g, "$1");
+      s = s.replace(/__(.*?)__/g, "$1");
+      s = s.replace(/`([^`]+)`/g, "$1");
+      s = s.replace(/^\s*[-*•▪◦]\s+/gm, "  ");
+      s = s.replace(/^\s*[-*_]{3,}\s*$/gm, "");
+      const map = {
+        "\u00A0": " ", "\u200B": "", "\uFEFF": "",
+        "•": "·", "▪": "·", "◦": "·", "–": "-", "‑": "-", "−": "-",
+        "²": "^2", "³": "^3", "⁰": "^0", "¹": "^1", "⁹": "^9", "µ": "μ", "‘": "“", "’": "”"
+      };
+      s = s.replace(/[\u00A0\u200B\uFEFF•▪◦–‑−²³⁰¹⁹µ‘’]/g, (c) => (c in map ? map[c] : c));
+      return s.replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    function encodeTextToPackets(text, mode) {
+      const bytes = [];
+      let opCount = 0;
+      const missing = [];
+      const normalized = sanitizeForEMR(text);
+      for (const ch of normalized) {
+        const cp = ch.codePointAt(0);
+        if (ch === "\n") { bytes.push(CMD_SPECIAL, 0x0A, 0x00); opCount++; continue; }
+        if (ch === "\t") { bytes.push(CMD_SPECIAL, 0x09, 0x00); opCount++; continue; }
+        if (mode === "ascii") {
+          if (cp >= 0x20 && cp <= 0x7E) { bytes.push(CMD_RAW_ASCII, cp, 0x00); opCount++; }
+          else missing.push(ch);
+          continue;
+        }
+        if (cp >= 0x20 && cp <= 0x7E) { bytes.push(CMD_ALT_CODE, 0x00, cp); opCount++; continue; }
+        if (mode === "gbk") {
+          const gbk = gbkMap.get(ch);
+          if (gbk !== undefined) { bytes.push(CMD_ALT_CODE, (gbk >> 8) & 0xFF, gbk & 0xFF); opCount++; }
+          else missing.push(ch);
+        } else if (mode === "unicode") {
+          if (cp <= 0xFFFF) { bytes.push(CMD_ALT_CODE, (cp >> 8) & 0xFF, cp & 0xFF); opCount++; }
+          else missing.push(ch);
+        }
+      }
+      return { bytes: new Uint8Array(bytes), opCount, missing };
+    }
+
+    function deidentifyText(text) {
+      if (!text) return "";
+      return String(text)
+        .replace(/\b\d{6}(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]\b/g, "【身份证已脱敏】")
+        .replace(/(?<!\d)1[3-9]\d{9}(?!\d)/g, "【电话已脱敏】")
+        .replace(/(姓名|患者姓名)\s*[:：]\s*[\u4e00-\u9fa5]{2,4}/g, "$1：某患者")
+        .replace(/(住院号|病案号|病历号|门诊号|ID号?)\s*[:：]\s*[A-Za-z0-9\-]{4,20}/g, "$1：【编号已脱敏】");
+    }
+
+    // ===================== 4. 智能分段拆卡 & 风险扫描 =====================
+    function parseSections(rawText) {
+      const cleaned = sanitizeForEMR(rawText);
+      if (!cleaned) return [];
+      const lines = cleaned.split("\n");
+      const sections = [];
+      let currentTitle = "";
+      let buffer = [];
+
+      const headerBracketRe = /^【([^】]{1,28})】\s*(.*)$/;
+      const headerCnNumRe = /^([一二三四五六七八九十]+[、.．]\s*[^：:\n]{2,26})[：:]?\s*(.*)$/;
+      const knownRe = /^(主诉|现病史|既往史|个人史|婚育史|家族史|个人史\/婚育史\/家族史|体格检查|专科情况|体格检查及专科情况|辅助检查|初步诊断|术前诊断|诊疗计划|诊断依据|鉴别诊断|进一步检查建议|查房指示|总结意见)\s*[：:]\s*(.*)$/;
+
+      const flush = () => {
+        const body = buffer.join("\n").trim();
+        if (currentTitle || body) {
+          sections.push({ title: currentTitle || "病历正文", body, sent: false });
+        }
+        buffer = [];
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        let m = null;
+        if ((m = line.match(headerBracketRe))) {
+          if (currentTitle || buffer.length) flush();
+          currentTitle = m[1].trim();
+          if (m[2] && m[2].trim()) buffer.push(m[2].trim());
+          continue;
+        }
+        if ((m = line.match(headerCnNumRe)) && line.length <= 42) {
+          if (currentTitle || buffer.length) flush();
+          currentTitle = m[1].trim();
+          if (m[2] && m[2].trim()) buffer.push(m[2].trim());
+          continue;
+        }
+        if ((m = line.match(knownRe))) {
+          if (currentTitle || buffer.length) flush();
+          currentTitle = m[1].trim();
+          if (m[2] && m[2].trim()) buffer.push(m[2].trim());
+          continue;
+        }
+        buffer.push(rawLine);
+      }
+      flush();
+
+      const nonEmpty = sections.filter((s) => s.body.length > 0);
+      return nonEmpty.length ? nonEmpty : [{ title: "病历正文", body: cleaned, sent: false }];
+    }
+
+    const POSTOP_LEAK_WORDS = [
+      "术中见", "术中探查见", "术中发现", "术后", "已行", "已予",
+      "顺利完成", "手术顺利", "安返病房", "术毕", "术中出血约", "标本送检", "病理回报"
+    ];
+
+    function scanCardWarnings(sections, checkPostopLeak) {
+      let todoCount = 0;
+      const leaked = new Set();
+      for (const sec of sections) {
+        const m = sec.body.match(/【(?:待补充|数字模糊待核对)[^】]*】/g);
+        if (m) todoCount += m.length;
+        if (checkPostopLeak) {
+          for (const w of POSTOP_LEAK_WORDS) {
+            if (sec.body.includes(w)) leaked.add(w);
+          }
+        }
+      }
+      return { todoCount, leakedWords: Array.from(leaked) };
+    }
+
+    // ===================== 5. 统一智能临床 System Prompt =====================
+    function getAiConfig() {
+      const def = {
+        specialty: "综合外科",
+        baseUrl: "https://api.deepseek.com/v1",
+        model: "deepseek-chat",
+        visionModel: "deepseek-flash",
+        apiKey: "",
+        autoDeid: true
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem("medtyper_ai_cfg_v3") || localStorage.getItem("medtyper_ai_cfg") || "null");
+        return saved ? { ...def, ...saved } : def;
+      } catch {
+        return def;
+      }
+    }
+
+    function buildSmartSystemPrompt(specialty) {
+      return [
+        `你是一位中国三甲医院经验丰富的${specialty}副主任医师，作为医生的单窗口临床病历助手，直接根据医生的口述指令和所附照片（外院病史、检查单、手术记录等）生成可直接录入电子病历(EMR)的规范文书。`,
+        "",
+        "【全局输出铁律】",
+        "1. 严禁使用任何 Markdown 语法（禁止 **、##、*、- 列表符、代码块、表格线），条目编号请用 1. / （1）。不写任何开场白、客套话或免责声明。",
+        "2. 每个独立小节必须用单独一行【小节名】开头（例如【主诉】、【一、诊断依据】），便于 App 自动拆分为可一键录入 EMR 的卡片。",
+        "3. 严禁编造未提及的年龄、具体检验数值、影像尺寸、阳性体征或虚假文献统计；缺失必填项标【待补充】，照片中模糊数字标【数字模糊待核对】。",
+        "",
+        "【按医生意图自动套用对应临床规范】",
+        "A. 当医生要求写入院录/重构外院住院史时：整合照片和口述，按【主诉】（≤20字）、【现病史】、【既往史】、【个人史/婚育史/家族史】、【体格检查及专科情况】、【辅助检查】、【初步诊断】、【诊疗计划】分段输出。",
+        "B. 当医生上传外院检查单/化验单/影像/病理要求挑重点时：自动过滤参考范围与大量常规正常项，保留检查日期、异常指标（原值+单位+↑/↓）、关键阴性结果及病灶位置/大小/毗邻与核心结论；按单份检查拆卡，最后附加一节【辅助检查精简汇总】。",
+        "C. 当医生要求写鉴别诊断时：结合本会话患者资料，按【一、诊断依据】、【二、鉴别诊断】（3~4个核心鉴别点，每项含典型特点、相似点、不支持点及排除检查）、【三、进一步检查建议】输出。",
+        "D. 当医生要求写主任/上级医师查房讨论时：按【一、病例特点】、【二、疾病临床特点与诊疗进展综述】、【三、本例个体化分析与决策】、【四、上级医师查房指示】输出。",
+        "E. 当医生要求写四级手术术前讨论（尤其是附带手术记录倒推补写）时：必须严格保持「术前尚未手术」的视角！绝对禁止出现“术中见”“术后”“已行”“手术顺利”“标本送检”“出血约”等事后口吻，必须把手术记录中的解剖难点、粘连和术式合理转化为术前影像/临床预判、拟行术式与应急预案；按【一、病情摘要与术前诊断】、【二、手术指征与时机评估】、【三、拟行手术方式、麻醉体位与备选方案】、【四、术前准备与脏器功能评估】、【五、术中术后主要风险难点及应急预案】、【六、团队分工与讨论总结意见】输出。",
+        "F. 当医生只是追问修改某一段（如改简短、补充某条鉴别）时：直接输出改写后的规范小节即可。"
+      ].join("\n");
+    }
+
+    // ===================== 6. 多轮 API 调用 & 本地图片压缩 =====================
+    async function callChatAPI(messages, hasNewImages) {
+      const cfg = getAiConfig();
+      if (!cfg.apiKey || !cfg.baseUrl || !cfg.model) throw new Error("NO_API_KEY");
+      const useModel = hasNewImages && cfg.visionModel ? cfg.visionModel : cfg.model;
+      const endpoint = cfg.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify({
+          model: useModel,
+          temperature: 0.25,
+          stream: false,
+          messages
+        })
+      });
+      if (!resp.ok) {
+        const errTxt = await resp.text().catch(() => "");
+        if (hasNewImages && (resp.status === 400 || /image|vision|multimodal|content/i.test(errTxt))) {
+          throw new Error(`当前识图模型 ${useModel} 不支持传图（HTTP ${resp.status}）。请在右上角 ⚙️ 设置视觉模型（如通义 qwen-vl-max / 硅基流动 Qwen2.5-VL / gpt-4o-mini）。`);
+        }
+        throw new Error(`HTTP ${resp.status}: ${errTxt.slice(0, 160)}`);
+      }
+      const data = await resp.json();
+      const content = data?.choices?.[0]?.message?.content;
+      if (!content) throw new Error("模型返回为空，请检查模型名或额度");
+      return content;
+    }
+
+    function compressImageToDataURL(file, maxDim = 1500, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("图片解析失败"));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const scale = maxDim / Math.max(width, height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ===================== 7. BLE 蓝牙连接与传输 =====================
+    function setStatus(msg) { $("statusText").textContent = msg; }
+
+    function updateConnUI(connected) {
+      isBleConnected = connected;
+      $("btnBlePill").className = connected ? "ble-pill connected" : "ble-pill";
+      $("blePillLabel").textContent = connected ? (bleDevice?.name || "MedTyper-S3") : "连接设备";
+      $("btnConnect").disabled = connected;
+      $("btnDisconnect").disabled = !connected;
+      $("btnStopTop").disabled = !connected;
+      $("btnDirectType").disabled = !connected;
+      $("btnSendEnter").disabled = !connected;
+      $("btnSendTab").disabled = !connected;
+      document.querySelectorAll(".sec-send-btn, .msg-send-all").forEach((b) => { b.disabled = !connected; });
+    }
+
+    async function connectBLE() {
+      if (!navigator.bluetooth) {
+        alert("当前浏览器不支持 Web Bluetooth。\n\niPhone 请在 App Store 下载免费浏览器「Bluefy」打开；\n安卓请用 Chrome / Edge 打开。");
+        return;
+      }
+      try {
+        setStatus("正在搜索 MedTyper-S3...");
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }, { namePrefix: "MedTyper" }],
+          optionalServices: [SERVICE_UUID]
+        });
+        bleDevice.addEventListener("gattserverdisconnected", () => {
+          updateConnUI(false);
+          $("queueMini").textContent = "已断开";
+          setStatus("蓝牙已断开");
+        });
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        rxChar = await service.getCharacteristic(CHAR_RX_UUID);
+        txChar = await service.getCharacteristic(CHAR_TX_UUID);
+        await txChar.startNotifications();
+        txChar.addEventListener("characteristicvaluechanged", (ev) => {
+          const dv = ev.target.value;
+          if (dv.byteLength >= 4 && dv.getUint8(0) === 0xA1) {
+            const rem = (dv.getUint8(1) << 8) | dv.getUint8(2);
+            const nl = dv.getUint8(3) === 1;
+            $("queueMini").textContent = `余${rem}字 · NL:${nl ? "开" : "关"}`;
+            if (totalSentOps > 0) {
+              const pct = Math.min(100, Math.max(0, Math.round(((totalSentOps - rem) / totalSentOps) * 100)));
+              $("progressFill").style.width = pct + "%";
+              if (rem === 0) {
+                setStatus("输入完成！");
+                setTimeout(() => { $("progressFill").style.width = "0%"; }, 800);
+              }
+            }
+          }
+        });
+        updateConnUI(true);
+        $("queueMini").textContent = "已就绪";
+        setStatus(`已连接 ${bleDevice.name || "MedTyper-S3"}`);
+        await sendDelaySetting();
+      } catch (err) {
+        setStatus("连接失败：" + err.message);
+      }
+    }
+
+    async function writeChunked(uint8arr) {
+      if (!rxChar) throw new Error("蓝牙未连接");
+      const CHUNK = 18;
+      for (let offset = 0; offset < uint8arr.length; offset += CHUNK) {
+        const slice = uint8arr.subarray(offset, offset + CHUNK);
+        if (rxChar.writeValueWithResponse) await rxChar.writeValueWithResponse(slice);
+        else await rxChar.writeValue(slice);
+      }
+    }
+
+    async function sendDelaySetting() {
+      if (!rxChar) return;
+      const ms = parseInt($("delaySlider").value, 10) || 8;
+      await writeChunked(new Uint8Array([CMD_SET_DELAY, ms, 0x00]));
+    }
+
+    async function sendStringViaBLE(text, label) {
+      if (!isBleConnected || !rxChar) {
+        alert("请先点击左上角「连接设备」连上 MedTyper-S3");
+        return false;
+      }
+      const mode = $("modeSelect").value;
+      const { bytes, opCount, missing } = encodeTextToPackets(text, mode);
+      if (opCount === 0) { setStatus("没有可发送的字符"); return false; }
+      try {
+        totalSentOps = opCount;
+        $("progressFill").style.width = "4%";
+        setStatus(`正在发送「${label || "内容"}」(${opCount} 字)${missing.length ? `，跳过${missing.length}字` : ""}...`);
+        await sendDelaySetting();
+        await writeChunked(bytes);
+        setStatus(`已推送 ${opCount} 字到硬件缓冲，电脑正在打字...`);
+        return true;
+      } catch (err) {
+        setStatus("发送失败：" + err.message);
+        return false;
+      }
+    }
+
+    async function sendStop() {
+      if (!rxChar) return;
+      try {
+        await writeChunked(new Uint8Array([CMD_STOP, 0x00, 0x00]));
+        $("progressFill").style.width = "0%";
+        setStatus("已急停，设备队列已清空");
+      } catch (err) {
+        setStatus("急停失败：" + err.message);
+      }
+    }
+
+    // ===================== 8. 单窗口会话状态与卡片渲染 =====================
+    const CHAT_KEY = "medtyper_chat_v3";
+    let pendingImages = []; // 当前待发照片（仅内存）
+    let chatTurns = [];     // [{ id, role:'user'|'assistant', text, thumbCount, sections, includeTitle, checkPostop }]
+
+    function saveChat() {
+      try {
+        // 存本地时剔除重图片，仅保留文字和拆好的卡片
+        const light = chatTurns.map((t) => ({ ...t, thumbs: [] }));
+        localStorage.setItem(CHAT_KEY, JSON.stringify(light));
+      } catch {}
+    }
+
+    function loadChat() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CHAT_KEY) || "null");
+        if (Array.isArray(saved)) chatTurns = saved;
+      } catch {}
+      renderStream();
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+    }
+
+    function renderAttachBar() {
+      const bar = $("attachBar");
+      bar.innerHTML = "";
+      pendingImages.forEach((url, idx) => {
+        const div = document.createElement("div");
+        div.className = "thumb-item";
+        const img = document.createElement("img");
+        img.src = url;
+        const del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "×";
+        del.onclick = () => { pendingImages.splice(idx, 1); renderAttachBar(); };
+        div.appendChild(img);
+        div.appendChild(del);
+        bar.appendChild(div);
+      });
+    }
+
+    function renderStream() {
+      const stream = $("chatStream");
+      $("welcomeBox").style.display = chatTurns.length === 0 ? "block" : "none";
+      stream.innerHTML = "";
+
+      chatTurns.forEach((turn) => {
+        const group = document.createElement("div");
+        group.className = "msg-group";
+
+        if (turn.role === "user") {
+          const bubble = document.createElement("div");
+          bubble.className = "user-bubble";
+          if (turn.thumbs && turn.thumbs.length) {
+            const tw = document.createElement("div");
+            tw.className = "user-thumbs";
+            turn.thumbs.forEach((src) => {
+              const img = document.createElement("img");
+              img.src = src;
+              tw.appendChild(img);
+            });
+            bubble.appendChild(tw);
+          } else if (turn.thumbCount > 0) {
+            const note = document.createElement("div");
+            note.style.cssText = "font-size:12px; opacity:0.85; margin-bottom:4px;";
+            note.textContent = `[已附 ${turn.thumbCount} 张图片]`;
+            bubble.appendChild(note);
+          }
+          const txt = document.createElement("div");
+          txt.textContent = turn.text || "（仅图片输入）";
+          bubble.appendChild(txt);
+          group.appendChild(bubble);
+          stream.appendChild(group);
+          return;
+        }
+
+        // Assistant turn -> Left-Thumb EMR Cards
+        const aiBlock = document.createElement("div");
+        aiBlock.className = "ai-block";
+
+        const toolbar = document.createElement("div");
+        toolbar.className = "ai-toolbar";
+
+        const tLeft = document.createElement("div");
+        tLeft.className = "ai-toolbar-left";
+        tLeft.textContent = `已拆 ${turn.sections.length} 段（右手点 EMR 框，左手点发送）`;
+
+        const tRight = document.createElement("div");
+        tRight.className = "ai-toolbar-right";
+
+        const lblTitle = document.createElement("label");
+        lblTitle.style.cssText = "font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;";
+        const chkTitle = document.createElement("input");
+        chkTitle.type = "checkbox";
+        chkTitle.checked = !!turn.includeTitle;
+        chkTitle.onchange = () => { turn.includeTitle = chkTitle.checked; saveChat(); };
+        lblTitle.appendChild(chkTitle);
+        lblTitle.appendChild(document.createTextNode("含标题"));
+
+        const btnCopyAll = document.createElement("button");
+        btnCopyAll.className = "btn xs";
+        btnCopyAll.textContent = "复制";
+        btnCopyAll.onclick = async () => {
+          const full = turn.sections.map((s) => (turn.includeTitle ? `${s.title}\n${s.body}` : s.body)).join("\n\n");
+          await copyToClipboard(full);
+          setStatus("已复制本轮全部内容");
+        };
+
+        const btnSendAll = document.createElement("button");
+        btnSendAll.className = "btn xs ok msg-send-all";
+        btnSendAll.disabled = !isBleConnected;
+        btnSendAll.textContent = "发全部";
+        btnSendAll.onclick = async () => {
+          const full = turn.sections.map((s) => (turn.includeTitle ? `${s.title}\n${s.body}` : s.body)).join("\n");
+          const ok = await sendStringViaBLE(full, "整段病历");
+          if (ok) {
+            turn.sections.forEach((s) => { s.sent = true; });
+            renderStream();
+            saveChat();
+          }
+        };
+
+        tRight.appendChild(lblTitle);
+        tRight.appendChild(btnCopyAll);
+        tRight.appendChild(btnSendAll);
+        toolbar.appendChild(tLeft);
+        toolbar.appendChild(tRight);
+        aiBlock.appendChild(toolbar);
+
+        // Warnings (todo & post-op leakage)
+        const { todoCount, leakedWords } = scanCardWarnings(turn.sections, !!turn.checkPostop);
+        if (leakedWords.length > 0) {
+          const warn = document.createElement("div");
+          warn.className = "alert-box danger";
+          warn.innerHTML = `<strong>⚠ 术前讨论防泄露提醒：</strong>检测到「${leakedWords.join("、")}」，请修改为术前预判/预案措辞后再发送！`;
+          aiBlock.appendChild(warn);
+        }
+        if (todoCount > 0) {
+          const warn = document.createElement("div");
+          warn.className = "alert-box warn";
+          warn.textContent = `提示：本轮含 ${todoCount} 处【待补充/待核对】，发送前可直接点击下方卡片修改。`;
+          aiBlock.appendChild(warn);
+        }
+
+        // Section Cards
+        turn.sections.forEach((sec) => {
+          const hasTodo = /【(?:待补充|数字模糊待核对)/.test(sec.body);
+          const card = document.createElement("div");
+          card.className = `sec-card${sec.sent ? " sent" : ""}${hasTodo ? " has-todo" : ""}`;
+
+          const top = document.createElement("div");
+          top.className = "sec-top";
+
+          const sendBtn = document.createElement("button");
+          sendBtn.className = `sec-send-btn${sec.sent ? " sent" : ""}`;
+          sendBtn.disabled = !isBleConnected;
+          sendBtn.textContent = sec.sent ? "✓ 再发" : "发送";
+          sendBtn.onclick = async () => {
+            const payload = turn.includeTitle ? `${sec.title}\n${sec.body}` : sec.body;
+            const ok = await sendStringViaBLE(payload, sec.title);
+            if (ok) {
+              sec.sent = true;
+              sendBtn.className = "sec-send-btn sent";
+              sendBtn.textContent = "✓ 再发";
+              card.classList.add("sent");
+              saveChat();
+            }
+          };
+
+          const meta = document.createElement("div");
+          meta.className = "sec-meta";
+          const titleEl = document.createElement("div");
+          titleEl.className = "sec-title";
+          titleEl.textContent = sec.title;
+          const subEl = document.createElement("div");
+          subEl.className = "sec-sub";
+          subEl.innerHTML = `<span>${sec.body.length} 字</span>${hasTodo ? '<span class="pill warn">待核对</span>' : ""}${sec.sent ? '<span class="pill ok">已发送</span>' : ""}`;
+          meta.appendChild(titleEl);
+          meta.appendChild(subEl);
+
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "btn xs";
+          copyBtn.textContent = "复制";
+          copyBtn.onclick = async () => {
+            const payload = turn.includeTitle ? `${sec.title}\n${sec.body}` : sec.body;
+            await copyToClipboard(payload);
+            setStatus(`已复制「${sec.title}」`);
+          };
+
+          top.appendChild(sendBtn);
+          top.appendChild(meta);
+          top.appendChild(copyBtn);
+
+          const ta = document.createElement("textarea");
+          ta.className = "sec-body";
+          ta.value = sec.body;
+          ta.rows = Math.min(9, Math.max(2, Math.ceil(sec.body.length / 26)));
+          ta.oninput = () => {
+            sec.body = ta.value;
+            turn.text = turn.sections.map((s) => `【${s.title}】\n${s.body}`).join("\n\n");
+            saveChat();
+          };
+
+          card.appendChild(top);
+          card.appendChild(ta);
+          aiBlock.appendChild(card);
+        });
+
+        group.appendChild(aiBlock);
+        stream.appendChild(group);
+      });
+    }
+
+    function appendAssistantReply(rawOutput, triggerText) {
+      const sections = parseSections(rawOutput);
+      const isAdmissionLike = sections.some((s) => /^(主诉|现病史|既往史)$/.test(s.title));
+      const checkPostop = /术前讨论|四级手术/.test((triggerText || "") + rawOutput);
+      chatTurns.push({
+        id: Date.now() + Math.random(),
+        role: "assistant",
+        text: sanitizeForEMR(rawOutput),
+        sections,
+        includeTitle: !isAdmissionLike && sections.length > 1,
+        checkPostop
+      });
+      saveChat();
+      renderStream();
+      setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }), 60);
+    }
+
+    function buildMessagesPayload(userText, images) {
+      const cfg = getAiConfig();
+      const applyDeid = (t) => (cfg.autoDeid ? deidentifyText(t) : t);
+      const msgs = [{ role: "system", content: buildSmartSystemPrompt(cfg.specialty) }];
+
+      // 带入同患者前序对话（纯文本，省流量且支持后续切纯文本模型）
+      for (const t of chatTurns.slice(-8)) {
+        msgs.push({
+          role: t.role,
+          content: applyDeid(t.text || "")
+        });
+      }
+
+      const cleanUserText = applyDeid(userText || "请结合图片整理成规范的病历文本。");
+      if (images && images.length > 0) {
+        msgs.push({
+          role: "user",
+          content: [
+            { type: "text", text: cleanUserText },
+            ...images.map((url) => ({ type: "image_url", image_url: { url } }))
+          ]
+        });
+      } else {
+        msgs.push({ role: "user", content: cleanUserText });
+      }
+      return msgs;
+    }
+
+    async function handleSubmitToAI() {
+      const text = $("composerInput").value.trim();
+      const imgs = pendingImages.slice();
+      if (!text && imgs.length === 0) {
+        setStatus("请先口述/输入需求，或拍一张检查单/病史照片");
+        return;
+      }
+
+      const cfg = getAiConfig();
+      const payloadMsgs = buildMessagesPayload(text, imgs);
+
+      // 无 API Key：走外挂复制模式
+      if (!cfg.apiKey) {
+        const plainPrompt = payloadMsgs
+          .map((m) => {
+            const c = typeof m.content === "string" ? m.content : m.content[0].text;
+            return m.role === "system" ? c : `${m.role === "user" ? "【医生】" : "【已生成病历】"}\n${c}`;
+          })
+          .join("\n\n");
+        await copyToClipboard(plainPrompt);
+        chatTurns.push({ id: Date.now(), role: "user", text, thumbs: imgs, thumbCount: imgs.length });
+        $("composerInput").value = "";
+        pendingImages = [];
+        renderAttachBar();
+        renderStream();
+        saveChat();
+        alert(
+          imgs.length
+            ? "未配置 API Key，已把专业提示词复制到剪贴板！\n\n请去豆包 / 通义 / DeepSeek App 附上照片并粘贴提示词，拿到回复后点底部「模板/粘贴」即可一键拆成左手发送卡片。"
+            : "未配置 API Key，已把包含上下文的提示词复制到剪贴板！\n\n去豆包 / DeepSeek App 发送后，复制回复回来点底部「模板/粘贴」一键拆卡。（配置 API Key 后可一键直出）"
+        );
+        return;
+      }
+
+      // 立即展示用户消息
+      chatTurns.push({ id: Date.now(), role: "user", text, thumbs: imgs, thumbCount: imgs.length });
+      $("composerInput").value = "";
+      autoResizeComposer();
+      pendingImages = [];
+      renderAttachBar();
+      renderStream();
+      saveChat();
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+
+      const btn = $("btnAskAi");
+      btn.disabled = true;
+      btn.textContent = "生成中...";
+      setStatus(imgs.length ? `正在识图并生成病历（${imgs.length} 张图）...` : "AI 正在撰写规范病历...");
+      try {
+        const out = await callChatAPI(payloadMsgs, imgs.length > 0);
+        appendAssistantReply(out, text);
+        setStatus("已生成并拆成左手发送卡片");
+      } catch (err) {
+        setStatus("生成失败：" + err.message);
+        alert("AI 生成失败：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "生成";
+      }
+    }
+
+    // ===================== 9. 模板 & 设置 & 事件绑定 =====================
+    const DEFAULT_TEMPLATES = [
+      { name: "术后查房", body: "患者术后第【待补充】天，神志清，精神可，诉切口轻痛可耐受，无发热寒战及明显腹痛腹胀，肛门【已/未】排气。查体：生命体征平稳，心肺听诊未及明显异常，腹软，切口敷料干燥无渗液，引流管通畅。继续抗感染、营养支持及对症治疗。" },
+      { name: "术前谈话", body: "今日向患者及委托人详细告知诊断、拟行术式、替代方案及术中术后麻醉意外、出血、副损伤、感染、吻合口漏、血栓及二次手术等风险，患方表示理解并签字同意手术。" },
+      { name: "出院医嘱", body: "1. 注意休息，循序渐进活动；2. 清淡高蛋白饮食，忌烟酒辛辣；3. 保持切口干燥按嘱换药拆线；4. 规律服药并定期门诊复查；5. 如有发热、切口渗液或剧烈疼痛及时返院。" }
+    ];
+
+    function loadTemplates() {
+      try {
+        const s = JSON.parse(localStorage.getItem("medtyper_templates") || "null");
+        return Array.isArray(s) && s.length ? s : DEFAULT_TEMPLATES;
+      } catch { return DEFAULT_TEMPLATES; }
+    }
+    function saveTemplates(list) {
+      localStorage.setItem("medtyper_templates", JSON.stringify(list));
+      renderTemplates();
+    }
+    function renderTemplates() {
+      const box = $("tplList");
+      box.innerHTML = "";
+      const list = loadTemplates();
+      list.forEach((tpl, idx) => {
+        const wrap = document.createElement("div");
+        wrap.className = "tpl-item";
+        const b1 = document.createElement("button");
+        b1.type = "button";
+        b1.textContent = tpl.name;
+        b1.onclick = () => {
+          insertAtComposer(tpl.body);
+          $("toolsModal").classList.remove("open");
+          setStatus(`已填入模板「${tpl.name}」，可直接点 ⚡直传`);
+        };
+        const b2 = document.createElement("button");
+        b2.type = "button";
+        b2.className = "del";
+        b2.textContent = "×";
+        b2.onclick = () => {
+          if (confirm(`删除模板「${tpl.name}」？`)) { list.splice(idx, 1); saveTemplates(list); }
+        };
+        wrap.appendChild(b1);
+        wrap.appendChild(b2);
+        box.appendChild(wrap);
+      });
+    }
+
+    function insertAtComposer(str) {
+      const ta = $("composerInput");
+      const s = ta.selectionStart ?? ta.value.length;
+      const e = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, s) + str + ta.value.slice(e);
+      ta.setSelectionRange(s + str.length, s + str.length);
+      autoResizeComposer();
+      ta.focus();
+    }
+
+    function autoResizeComposer() {
+      const ta = $("composerInput");
+      ta.style.height = "auto";
+      ta.style.height = Math.min(132, Math.max(46, ta.scrollHeight)) + "px";
+    }
+
+    function loadAiConfigUI() {
+      const cfg = getAiConfig();
+      $("cfgSpecialty").value = cfg.specialty;
+      $("cfgBaseUrl").value = cfg.baseUrl;
+      $("cfgModel").value = cfg.model;
+      $("cfgVisionModel").value = cfg.visionModel || "";
+      $("cfgApiKey").value = cfg.apiKey;
+      $("cfgAutoDeid").checked = !!cfg.autoDeid;
+      const badge = $("aiModeBadge");
+      if (cfg.apiKey) {
+        badge.textContent = `直连 · ${cfg.model}`;
+        badge.className = "pill ok";
+      } else {
+        badge.textContent = "外挂复制模式";
+        badge.className = "pill";
+      }
+    }
+
+    function loadTheme() {
+      const dark = localStorage.getItem("medtyper_dark") === "1";
+      document.body.classList.toggle("dark", dark);
+      $("btnTheme").textContent = dark ? "☀️ 浅色" : "🌙 深色";
+    }
+
+    // Quick welcome prompts
+    document.querySelectorAll(".qp-btn").forEach((btn) => {
+      btn.onclick = () => {
+        $("composerInput").value = btn.dataset.fill;
+        autoResizeComposer();
+        $("composerInput").focus();
+      };
+    });
+
+    // Composer events
+    $("composerInput").addEventListener("input", autoResizeComposer);
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      setStatus(`正在压缩 ${files.length} 张照片...`);
+      for (const f of files) {
+        if (pendingImages.length >= 6) { alert("单次最多附 6 张照片"); break; }
+        try { pendingImages.push(await compressImageToDataURL(f)); }
+        catch (err) { setStatus("图片处理失败：" + err.message); }
+      }
+      renderAttachBar();
+      setStatus(`已附 ${pendingImages.length} 张照片（建议遮挡患者姓名/条码）`);
+    }
+    $("btnCam").onclick = () => { $("camInput").value = ""; $("camInput").click(); };
+    $("btnAlbum").onclick = () => { $("albumInput").value = ""; $("albumInput").click(); };
+    $("camInput").onchange = (e) => handleFiles(e.target.files);
+    $("albumInput").onchange = (e) => handleFiles(e.target.files);
+
+    $("btnAskAi").onclick = handleSubmitToAI;
+    $("btnDirectType").onclick = async () => {
+      const txt = $("composerInput").value.trim();
+      if (!txt) { setStatus("输入框为空"); return; }
+      await sendStringViaBLE(txt, "直传文本");
+    };
+
+    // Topbar actions
+    $("btnBlePill").onclick = () => {
+      if (isBleConnected && bleDevice?.gatt?.connected) {
+        if (confirm("确定断开当前 MedTyper-S3 连接？")) bleDevice.gatt.disconnect();
+      } else connectBLE();
+    };
+    $("btnStopTop").onclick = sendStop;
+    $("btnNewPatient").onclick = () => {
+      if (!chatTurns.length && !$("composerInput").value.trim() && !pendingImages.length) return;
+      if (confirm("开启新患者会话？当前患者的对话与卡片草稿将被清空。")) {
+        chatTurns = [];
+        pendingImages = [];
+        $("composerInput").value = "";
+        autoResizeComposer();
+        renderAttachBar();
+        renderStream();
+        saveChat();
+        setStatus("已切换到新患者空白会话");
+      }
+    };
+
+    // Modals
+    $("btnOpenSettings").onclick = () => $("settingsModal").classList.add("open");
+    $("btnCloseSettings").onclick = () => $("settingsModal").classList.remove("open");
+    $("settingsModal").onclick = (e) => { if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open"); };
+
+    $("btnOpenTools").onclick = () => $("toolsModal").classList.add("open");
+    $("btnCloseTools").onclick = () => $("toolsModal").classList.remove("open");
+    $("toolsModal").onclick = (e) => { if (e.target === $("toolsModal")) $("toolsModal").classList.remove("open"); };
+
+    $("btnPasteToCards").onclick = () => {
+      const raw = $("pasteAiText").value.trim();
+      if (!raw) { alert("请先粘贴外部 AI 回复的病历正文"); return; }
+      const lastUser = [...chatTurns].reverse().find((t) => t.role === "user")?.text || "";
+      appendAssistantReply(raw, lastUser);
+      $("pasteAiText").value = "";
+      $("toolsModal").classList.remove("open");
+      setStatus("已自动去格式并拆成左手发送卡片");
+    };
+
+    $("btnCopyPromptNow").onclick = async () => {
+      const msgs = buildMessagesPayload($("composerInput").value.trim(), []);
+      const plain = msgs.map((m) => (typeof m.content === "string" ? m.content : m.content[0].text)).join("\n\n");
+      await copyToClipboard(plain);
+      setStatus("已复制完整上下文提示词，可粘贴到豆包/DeepSeek App");
+    };
+
+    $("symbolChips").querySelectorAll(".chip-btn").forEach((b) => {
+      b.onclick = () => {
+        insertAtComposer(b.textContent);
+        $("toolsModal").classList.remove("open");
+      };
+    });
+
+    $("btnSaveTpl").onclick = () => {
+      const body = $("composerInput").value.trim();
+      if (!body) { alert("请先在底部输入框写入要保存的内容"); return; }
+      const name = prompt("模板名称（如：腔镜术后查房）：");
+      if (!name || !name.trim()) return;
+      const list = loadTemplates();
+      list.push({ name: name.trim(), body });
+      saveTemplates(list);
+      setStatus(`已保存模板「${name.trim()}」`);
+    };
+
+    // Settings actions
+    $("btnTheme").onclick = () => {
+      const next = !document.body.classList.contains("dark");
+      document.body.classList.toggle("dark", next);
+      localStorage.setItem("medtyper_dark", next ? "1" : "0");
+      $("btnTheme").textContent = next ? "☀️ 浅色" : "🌙 深色";
+    };
+    $("btnConnect").onclick = connectBLE;
+    $("btnDisconnect").onclick = () => { if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect(); };
+    $("delaySlider").oninput = () => { $("delayVal").textContent = $("delaySlider").value; };
+    $("delaySlider").onchange = sendDelaySetting;
+    $("btnSendEnter").onclick = () => writeChunked(new Uint8Array([CMD_SPECIAL, 0x0A, 0x00]));
+    $("btnSendTab").onclick = () => writeChunked(new Uint8Array([CMD_SPECIAL, 0x09, 0x00]));
+
+    $("btnTestEncode").onclick = () => {
+      const sample = "病历测试123：体温37.5℃，心率78次/分，血压120/80mmHg，WBC 8.5×10^9/L，Cr 72μmol/L。";
+      const mode = $("modeSelect").value;
+      const res = encodeTextToPackets(sample, mode);
+      alert(`模式：${mode}\n指令数：${res.opCount}\n字节数：${res.bytes.length}（3字节对齐：${res.bytes.length % 3 === 0 ? "通过" : "异常"}）\n跳过字符：${res.missing.length ? res.missing.join("") : "无"}`);
+    };
+
+    const PRESETS = {
+      deepseek: { baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", visionModel: "deepseek-flash" },
+      qwen: { baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", visionModel: "qwen-vl-max" },
+      siliconflow: { baseUrl: "https://api.siliconflow.cn/v1", model: "deepseek-ai/DeepSeek-V3", visionModel: "Qwen/Qwen2.5-VL-72B-Instruct" },
+      openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini", visionModel: "gpt-4o-mini" }
+    };
+    $("cfgPreset").onchange = () => {
+      const p = PRESETS[$("cfgPreset").value];
+      if (p) {
+        $("cfgBaseUrl").value = p.baseUrl;
+        $("cfgModel").value = p.model;
+        $("cfgVisionModel").value = p.visionModel;
+      }
+    };
+    $("btnSaveAi").onclick = () => {
+      const cfg = {
+        specialty: $("cfgSpecialty").value,
+        baseUrl: $("cfgBaseUrl").value.trim(),
+        model: $("cfgModel").value.trim(),
+        visionModel: $("cfgVisionModel").value.trim(),
+        apiKey: $("cfgApiKey").value.trim(),
+        autoDeid: $("cfgAutoDeid").checked
+      };
+      localStorage.setItem("medtyper_ai_cfg_v3", JSON.stringify(cfg));
+      loadAiConfigUI();
+      setStatus("配置已保存");
+      $("settingsModal").classList.remove("open");
+    };
+    $("btnTestAi").onclick = async () => {
+      $("btnSaveAi").click();
+      try {
+        const res = await callChatAPI([
+          { role: "system", content: "仅回复“连接成功”四个字。" },
+          { role: "user", content: "测试" }
+        ], false);
+        alert("连通成功！回复：" + res.slice(0, 80));
+      } catch (err) {
+        alert("连通失败：" + err.message);
+      }
+    };
+    $("btnWipeAll").onclick = () => {
+      if (confirm("清空本机所有对话、模板和 API Key？")) {
+        [CHAT_KEY, "medtyper_templates", "medtyper_ai_cfg_v3", "medtyper_ai_cfg", "medtyper_dark"].forEach((k) => localStorage.removeItem(k));
+        location.reload();
+      }
+    };
+
+    // Init
+    loadTheme();
+    initGbkTable();
+    loadAiConfigUI();
+    renderTemplates();
+    loadChat();
+    updateConnUI(false);
+  </script>
+</body>
+</html>
